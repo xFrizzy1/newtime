@@ -1724,3 +1724,1206 @@
   else mountPart6();
 })();
 </script>
+<!-- === ЧАСТЬ 7 (МОДУЛЬ 7.1): ФОНОВЫЙ СНЕГ + ДОК-ПАНЕЛЬ + ВКЛАДКА 12 (КЛАНЫ, РЕЙДЫ, ИЗНОС БРОНИ) === -->
+<style>
+  #v7_bgSnow{position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.65}
+  .v7-hero{
+    background:linear-gradient(135deg,#081526 0%,#103354 55%,#071728 100%);
+    border:1px solid rgba(93,228,250,.38);border-radius:20px;padding:26px;margin-bottom:20px;
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;
+  }
+  .v7-h2{
+    margin:0;font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;
+    font-size:clamp(28px,4vw,44px);letter-spacing:-.048em;line-height:1.05;text-transform:uppercase;color:var(--txt);
+  }
+  .v7-h2 span{color:var(--cyan)}
+  .v7-slab{
+    display:inline-block;background:var(--cyan);color:var(--cyan-dark);border:1px solid rgba(205,248,255,.65);
+    border-radius:10px;padding:2px 16px 5px;transform:rotate(-1.3deg);box-shadow:0 4px 0 var(--cyan-shadow);
+    font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:clamp(22px,3.2vw,34px);
+    letter-spacing:-.048em;line-height:1;margin-left:6px;
+  }
+  .v7-grid-2{display:grid;grid-template-columns:1.05fr .95fr;gap:16px;padding:18px}
+  .v7-clan-badge{
+    display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:8px;
+    background:rgba(0,0,0,.35);border:1px solid var(--brd);font-family:var(--mono);font-weight:800;font-size:13px;
+  }
+  .v7-member-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;
+    background:var(--bg-deep);border:1px solid var(--brd);border-radius:10px;font-size:13px;
+  }
+  .v7-role-pill{
+    font-family:var(--mono);font-size:11px;font-weight:700;padding:2px 8px;border-radius:6px;
+    background:var(--cyan-dim);color:var(--cyan);border:1px solid rgba(93,228,250,.3);
+  }
+  .v7-raid-vis{
+    display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0;
+  }
+  .v7-wall-blk{
+    height:34px;border-radius:7px;border:1px solid var(--brd);display:grid;place-items:center;
+    font-family:var(--mono);font-size:10px;font-weight:800;transition:.15s;
+  }
+  .v7-big-num{
+    font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;
+    font-size:40px;letter-spacing:-.04em;line-height:1;color:var(--cyan);
+  }
+  .v7-bar-wrap{height:10px;background:#050811;border:1px solid var(--brd);border-radius:999px;overflow:hidden}
+  .v7-bar-fill{height:100%;transition:width .28s var(--ease)}
+
+  /* ПЛАВАЮЩАЯ НИЖНЯЯ ДОК-ПАНЕЛЬ */
+  .v7-dock{
+    position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:155;
+    display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:16px;
+    background:rgba(7,13,23,.94);border:1px solid rgba(93,228,250,.32);
+    box-shadow:0 14px 40px rgba(0,0,0,.72);max-width:calc(100vw - 24px);overflow-x:auto;scrollbar-width:none;
+  }
+  .v7-dock::-webkit-scrollbar{display:none}
+  .v7-dock-btn{
+    padding:7px 12px;border-radius:10px;border:1px solid var(--brd);background:var(--card);
+    color:var(--txt);font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;
+    display:inline-flex;align-items:center;gap:6px;transition:.14s;
+  }
+  .v7-dock-btn:hover{border-color:var(--cyan);color:var(--cyan);transform:translateY(-1px)}
+  .v7-dock-btn.act{background:var(--cyan);color:var(--cyan-dark);border-color:#fff}
+  .v7-dock-stat{
+    padding:6px 11px;border-radius:10px;background:var(--bg-deep);border:1px solid var(--brd);
+    font-family:var(--mono);font-size:11.5px;color:var(--cyan);white-space:nowrap;
+  }
+  @media(max-width:960px){.v7-grid-2{grid-template-columns:1fr}}
+  @media(max-width:520px){.v7-dock{bottom:10px;padding:5px 7px}.v7-dock-stat{display:none}}
+</style>
+
+<script>
+(() => {
+  function mountPart7_1() {
+    // 1. Фоновый оптимизированный снегопад
+    if (!document.getElementById("v7_bgSnow")) {
+      const sc = document.createElement("canvas");
+      sc.id = "v7_bgSnow";
+      document.body.prepend(sc);
+      const ctx = sc.getContext("2d");
+      let w = sc.width = innerWidth, h = sc.height = innerHeight;
+      let snowOn = localStorage.getItem("nt_v7_snow") !== "0";
+      const flakes = Array.from({ length: 58 }, () => ({
+        x: Math.random() * w, y: Math.random() * h,
+        r: Math.random() * 2.5 + 1.2, vy: Math.random() * 0.9 + 0.4,
+        vx: (Math.random() - 0.5) * 0.35, a: Math.random() * 0.45 + 0.2
+      }));
+      let resTimer;
+      window.addEventListener("resize", () => {
+        clearTimeout(resTimer);
+        resTimer = setTimeout(() => { w = sc.width = innerWidth; h = sc.height = innerHeight; }, 160);
+      });
+      let lastT = 0;
+      function snowTick(ts) {
+        if (!document.hidden && snowOn && ts - lastT >= 33) {
+          lastT = ts;
+          ctx.clearRect(0, 0, w, h);
+          ctx.fillStyle = getComputedStyle(document.body).getPropertyValue("--cyan").trim() || "#5de4fa";
+          for (const f of flakes) {
+            f.y += f.vy; f.x += f.vx;
+            if (f.y > h) { f.y = -5; f.x = Math.random() * w; }
+            if (f.x > w) f.x = 0; if (f.x < 0) f.x = w;
+            ctx.globalAlpha = f.a;
+            ctx.fillRect(f.x, f.y, f.r, f.r);
+          }
+          ctx.globalAlpha = 1;
+        } else if (!snowOn) {
+          ctx.clearRect(0, 0, w, h);
+        }
+        requestAnimationFrame(snowTick);
+      }
+      requestAnimationFrame(snowTick);
+      window.__v7ToggleSnow = () => {
+        snowOn = !snowOn;
+        localStorage.setItem("nt_v7_snow", snowOn ? "1" : "0");
+        return snowOn;
+      };
+      window.__v7SnowState = () => snowOn;
+    }
+
+    // 2. Вкладка 12: Кланы, Рейды и Износ брони
+    const nav = document.getElementById("navTabs");
+    if (nav && !nav.querySelector('[data-view="clans"]')) {
+      const btn = document.createElement("button");
+      btn.className = "nav-btn";
+      btn.dataset.view = "clans";
+      btn.textContent = "12. Кланы и Рейды";
+      btn.onclick = () => switchView("clans");
+      nav.appendChild(btn);
+    }
+
+    const main = document.querySelector("main.container");
+    if (main && !document.getElementById("view-clans")) {
+      const sec = document.createElement("section");
+      sec.className = "view";
+      sec.id = "view-clans";
+      sec.innerHTML = `
+        <div class="v7-hero">
+          <div>
+            <div class="eyebrow">ГЛОБАЛЬНОЕ ОБНОВЛЕНИЕ • 7.1</div>
+            <h2 class="v7-h2" style="margin-top:6px">КЛАНЫ <span class="v7-slab">И РЕЙДЫ БАЗ</span></h2>
+            <p style="margin:10px 0 0;color:var(--mut);max-width:600px">Конструктор вашего клана на NewTime, точный калькулятор пробития обсидиана/стен и симулятор износа брони под Окислением II.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-ice" id="v7_copyClanBtn">Копировать набор в клан</button>
+            <button class="btn-dark" onclick="copyText('/clan')">/clan</button>
+          </div>
+        </div>
+
+        <!-- КОНСТРУКТОР КЛАНА -->
+        <div class="nt-card">
+          <div class="nt-hdr"><span>Конструктор Клана NewTime</span><span id="v7_clanCountLbl" style="color:var(--cyan);font-family:var(--mono)">Участников: 1/10</span></div>
+          <div class="v7-grid-2">
+            <div style="display:grid;gap:10px">
+              <div style="display:grid;grid-template-columns:1.2fr .8fr;gap:8px">
+                <div><label style="font-size:12px;color:var(--mut)">Название клана:</label><input type="text" id="v7_clanName" class="m-inp" style="margin:4px 0 0" maxlength="20" placeholder="FrostGuard"></div>
+                <div><label style="font-size:12px;color:var(--mut)">Тег [TAG]:</label><input type="text" id="v7_clanTag" class="m-inp" style="margin:4px 0 0" maxlength="6" placeholder="FG"></div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div><label style="font-size:12px;color:var(--mut)">Цвет тега:</label>
+                  <select id="v7_clanColor" class="m-inp" style="margin:4px 0 0">
+                    <option value="#5de4fa">Ледяной Cyan</option>
+                    <option value="#ff4d6d">Алый</option>
+                    <option value="#fbbf24">Золотой</option>
+                    <option value="#34d399">Изумрудный</option>
+                    <option value="#c084fc">Аметист</option>
+                  </select>
+                </div>
+                <div><label style="font-size:12px;color:var(--mut)">Казна клана ($):</label><input type="number" id="v7_clanBank" class="m-inp" style="margin:4px 0 0" min="0" value="5000000"></div>
+              </div>
+              <div style="border-top:1px solid var(--brd);padding-top:10px">
+                <label style="font-size:12px;color:var(--mut)">Добавить соклана:</label>
+                <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+                  <input type="text" id="v7_memNick" class="m-inp" style="margin:0;flex:1;min-width:130px" maxlength="16" placeholder="Ник игрока">
+                  <select id="v7_memRole" class="m-inp" style="margin:0;width:auto">
+                    <option value="Лидер">Лидер</option>
+                    <option value="PvP-боец">PvP-боец</option>
+                    <option value="Копатель">Копатель</option>
+                    <option value="Алхимик">Алхимик</option>
+                    <option value="Строитель">Строитель</option>
+                  </select>
+                  <button class="btn-ice" id="v7_addMemBtn" style="padding:9px 14px">+</button>
+                </div>
+              </div>
+            </div>
+
+            <div style="background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:16px;display:grid;gap:12px;align-content:start">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <div class="v7-clan-badge" id="v7_clanPreviewTag">[FG] FrostGuard</div>
+                <span style="font-family:var(--mono);font-size:12px;color:var(--ok)" id="v7_clanBankLbl">5 000 000 $</span>
+              </div>
+              <div id="v7_clanChatSim" style="font-family:var(--mono);font-size:12.5px;padding:10px 12px;background:var(--card);border:1px solid var(--brd);border-radius:9px"></div>
+              <div id="v7_memList" style="display:grid;gap:6px;max-height:210px;overflow-y:auto"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- КАЛЬКУЛЯТОР РЕЙДОВ -->
+        <div class="nt-card">
+          <div class="nt-hdr"><span>Калькулятор рейдов и пробития стен</span><span style="color:var(--cyan);font-family:var(--mono)">ТНТ / Кристаллы / Визоры</span></div>
+          <div class="v7-grid-2">
+            <div style="display:grid;gap:12px">
+              <div>
+                <label style="font-size:12px;color:var(--mut)">Материал стен базы:</label>
+                <select id="v7_wallMat" class="m-inp" style="margin:4px 0 0">
+                  <option value="cobble">Булыжник / Камень</option>
+                  <option value="endstone">Эндерняк</option>
+                  <option value="obsidian" selected>Обсидиан</option>
+                  <option value="crying">Плачущий обсидиан</option>
+                  <option value="debris">Древние обломки</option>
+                  <option value="water">Обсидиан + Водяной щит</option>
+                </select>
+              </div>
+              <div>
+                <label style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px">
+                  <span>Толщина защиты (слоёв):</span>
+                  <strong id="v7_layersLbl" style="color:var(--cyan);font-family:var(--mono)">2 слоя</strong>
+                </label>
+                <input type="range" id="v7_layers" min="1" max="5" value="2" style="width:100%;accent-color:var(--cyan)">
+              </div>
+              <div>
+                <label style="font-size:12px;color:var(--mut)">Способ взрыва:</label>
+                <select id="v7_tool" class="m-inp" style="margin:4px 0 0">
+                  <option value="tnt">ТНТ-пушка / Динамит</option>
+                  <option value="crystal">Кристаллы Энда</option>
+                  <option value="wither">Визер-босс (черепа)</option>
+                  <option value="pick">Кирка с Бульдозером II (вручную)</option>
+                </select>
+              </div>
+              <div class="v7-raid-vis" id="v7_wallVis"></div>
+            </div>
+
+            <div style="background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px" id="v7_raidOut"></div>
+          </div>
+        </div>
+
+        <!-- СИМУЛЯТОР ИЗНОСА БРОНИ -->
+        <div class="nt-card">
+          <div class="nt-hdr"><span>Симулятор прочности брони под Окислением II</span><span style="color:var(--cyan);font-family:var(--mono)">Когда нажимать /fix</span></div>
+          <div class="v7-grid-2">
+            <div style="display:grid;gap:10px">
+              <div>
+                <label style="font-size:12px;color:var(--mut)">Уровень Прочности на сете:</label>
+                <select id="v7_unbLvl" class="m-inp" style="margin:4px 0 0">
+                  <option value="5">Прочность 5 (Топ-кит Князь..Бог)</option>
+                  <option value="4">Прочность 4</option>
+                  <option value="3">Прочность 3 (Обычная незеритка)</option>
+                </select>
+              </div>
+              <label class="set-row" style="margin:0"><span>Атакующий с чаром «Окисление II»</span><input type="checkbox" class="nt-switch" id="v7_oxiOn" checked></label>
+              <div>
+                <label style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:6px">
+                  <span>Ударов получено в бою:</span>
+                  <strong id="v7_hitsLbl" style="color:var(--cyan);font-family:var(--mono)">80 ударов</strong>
+                </label>
+                <input type="range" id="v7_hitsRange" min="0" max="420" value="80" style="width:100%;accent-color:var(--cyan)">
+              </div>
+            </div>
+            <div style="background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:18px;display:grid;gap:10px" id="v7_durOut"></div>
+          </div>
+        </div>
+      `;
+      main.appendChild(sec);
+    }
+
+    // 3. Нижняя Док-панель
+    if (!document.getElementById("v7_dock")) {
+      const dock = document.createElement("div");
+      dock.className = "v7-dock";
+      dock.id = "v7_dock";
+      dock.innerHTML = `
+        <button class="v7-dock-btn" data-dview="shop">Магазин</button>
+        <button class="v7-dock-btn" data-dview="items">/kit</button>
+        <button class="v7-dock-btn" data-dview="crafts">Крафты</button>
+        <button class="v7-dock-btn" data-dview="clans">Кланы</button>
+        <button class="v7-dock-btn" data-dview="finale">Арена</button>
+        <button class="v7-dock-btn" id="v7_snowToggleBtn">Снег: Вкл</button>
+        <button class="v7-dock-btn" id="v7_ambBtn">Эмбиент: Выкл</button>
+        <span class="v7-dock-stat" id="v7_dockSnow">0 ❄</span>
+      `;
+      document.body.appendChild(dock);
+
+      dock.querySelectorAll("[data-dview]").forEach(b => b.onclick = () => {
+        switchView(b.dataset.dview);
+        dock.querySelectorAll("[data-dview]").forEach(x => x.classList.toggle("act", x === b));
+      });
+
+      const sb = document.getElementById("v7_snowToggleBtn");
+      sb.textContent = `Снег: ${window.__v7SnowState() ? "Вкл" : "Выкл"}`;
+      sb.onclick = () => {
+        const st = window.__v7ToggleSnow();
+        sb.textContent = `Снег: ${st ? "Вкл" : "Выкл"}`;
+        if (typeof playSfx === "function") playSfx("click");
+      };
+
+      // Генеративный ледяной эмбиент на WebAudio (без внешних mp3)
+      let ambCtx = null, ambOn = false, ambGain = null, ambTimer = null;
+      const ambBtn = document.getElementById("v7_ambBtn");
+      ambBtn.onclick = () => {
+        ambOn = !ambOn;
+        ambBtn.textContent = `Эмбиент: ${ambOn ? "Вкл" : "Выкл"}`;
+        ambBtn.classList.toggle("act", ambOn);
+        if (ambOn) {
+          try {
+            if (!ambCtx) ambCtx = new (AudioContext || webkitAudioContext)();
+            if (ambCtx.state === "suspended") ambCtx.resume();
+            ambGain = ambCtx.createGain();
+            ambGain.gain.value = 0.035;
+            ambGain.connect(ambCtx.destination);
+            const notes = [261.63, 329.63, 392.0, 493.88, 523.25];
+            const playPad = () => {
+              if (!ambOn || document.hidden) return;
+              const t = ambCtx.currentTime;
+              const o = ambCtx.createOscillator(), g = ambCtx.createGain();
+              o.type = "sine";
+              o.frequency.setValueAtTime(notes[Math.floor(Math.random() * notes.length)], t);
+              g.gain.setValueAtTime(0.0001, t);
+              g.gain.exponentialRampToValueAtTime(0.028, t + 1.2);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 4.2);
+              o.connect(g); g.connect(ambGain);
+              o.start(t); o.stop(t + 4.3);
+            };
+            playPad();
+            ambTimer = setInterval(playPad, 2200);
+          } catch {}
+        } else {
+          clearInterval(ambTimer);
+          if (ambGain && ambCtx) ambGain.gain.setTargetAtTime(0.0001, ambCtx.currentTime, 0.2);
+        }
+      };
+
+      setInterval(() => {
+        const g = JSON.parse(localStorage.getItem("nt_f6_game") || "{}");
+        const el = document.getElementById("v7_dockSnow");
+        if (el) el.textContent = `${Math.floor(g.snow || 0)} ❄`;
+      }, 1000);
+    }
+
+    // Логика Конструктора Клана
+    const cName = document.getElementById("v7_clanName");
+    const cTag = document.getElementById("v7_clanTag");
+    const cColor = document.getElementById("v7_clanColor");
+    const cBank = document.getElementById("v7_clanBank");
+    const mNick = document.getElementById("v7_memNick");
+    const mRole = document.getElementById("v7_memRole");
+    let clanState = Object.assign({
+      name: "FrostGuard", tag: "FG", color: "#5de4fa", bank: 5000000,
+      members: [{ nick: localStorage.getItem("nt_nick") || "zfrizzy", role: "Лидер" }]
+    }, JSON.parse(localStorage.getItem("nt_v7_clan") || "{}"));
+
+    function saveClan() { localStorage.setItem("nt_v7_clan", JSON.stringify(clanState)); }
+    function renderClan() {
+      cName.value = clanState.name; cTag.value = clanState.tag; cColor.value = clanState.color; cBank.value = clanState.bank;
+      document.getElementById("v7_clanCountLbl").textContent = `Участников: ${clanState.members.length}/10`;
+      const prev = document.getElementById("v7_clanPreviewTag");
+      prev.textContent = `[${clanState.tag || "TAG"}] ${clanState.name || "Клан"}`;
+      prev.style.color = clanState.color;
+      prev.style.borderColor = clanState.color;
+      document.getElementById("v7_clanBankLbl").textContent = Number(clanState.bank || 0).toLocaleString("ru-RU") + " $";
+      const leader = clanState.members[0]?.nick || "Игрок";
+      document.getElementById("v7_clanChatSim").innerHTML = `<span style="color:#fbbf24">[G]</span> <span style="color:${clanState.color};font-weight:800">[${clanState.tag}]</span> <strong>${leader}</strong> <span style="color:var(--cyan)">➡</span> Набор в клан ${clanState.name}!`;
+      document.getElementById("v7_memList").innerHTML = clanState.members.map((m, i) => `
+        <div class="v7-member-row">
+          <span><strong>${i + 1}.</strong> ${m.nick}</span>
+          <div style="display:flex;align-items:center;gap:6px">
+            <span class="v7-role-pill">${m.role}</span>
+            ${i > 0 ? `<button class="wld-goal-del" data-cm="${i}" style="background:none;border:none;color:var(--mut);cursor:pointer">✕</button>` : ""}
+          </div>
+        </div>`).join("");
+      document.querySelectorAll("[data-cm]").forEach(b => b.onclick = () => {
+        clanState.members.splice(+b.dataset.cm, 1);
+        saveClan(); renderClan(); if (typeof playSfx === "function") playSfx("click");
+      });
+    }
+
+    [cName, cTag, cColor, cBank].forEach(el => el.addEventListener("input", () => {
+      clanState.name = cName.value || "Клан";
+      clanState.tag = (cTag.value || "NT").toUpperCase();
+      clanState.color = cColor.value;
+      clanState.bank = Number(cBank.value || 0);
+      saveClan(); renderClan();
+    }));
+    document.getElementById("v7_addMemBtn").onclick = () => {
+      const n = mNick.value.trim();
+      if (!n) return;
+      if (clanState.members.length >= 10) return typeof showToast === "function" && showToast("Максимум 10 участников");
+      clanState.members.push({ nick: n, role: mRole.value });
+      mNick.value = "";
+      saveClan(); renderClan(); if (typeof playSfx === "function") playSfx("pop");
+    };
+    document.getElementById("v7_copyClanBtn").onclick = () => {
+      const txt = `[${clanState.tag}] Клан ${clanState.name} ведёт набор на NewTime (1.21.4+)! В составе: ${clanState.members.length}/10. Пишите /msg ${clanState.members[0]?.nick || "лидеру"}.`;
+      if (typeof copyText === "function") copyText(txt);
+    };
+
+    // Логика Калькулятора Рейдов
+    const wallSpecs = {
+      cobble: { n: "Булыжник", hp: 1, clr: "#64748b", note: "Пробивается обычным ТНТ или кристаллами." },
+      endstone: { n: "Эндерняк", hp: 1.5, clr: "#fde047", note: "Чуть прочнее камня, часто используют для внутренних перегородок." },
+      obsidian: { n: "Обсидиан", hp: 8, clr: "#4c1d95", note: "Обычный ТНТ без поршней/визора не ломает — нужен Визер или кирка." },
+      crying: { n: "Плач. обс.", hp: 9, clr: "#7c3aed", note: "Высокая взрывоустойчивость, как у обсидиана." },
+      debris: { n: "Обломки", hp: 12, clr: "#78350f", note: "Сложный блок для защиты сундуков в ядре базы." },
+      water: { n: "Вода+Обс", hp: 16, clr: "#0ea5e9", note: "Вода гасит взрывы: сначала нужно осушить или пробивать вручную." }
+    };
+    function calcRaid() {
+      const mat = document.getElementById("v7_wallMat").value;
+      const layers = Number(document.getElementById("v7_layers").value);
+      const tool = document.getElementById("v7_tool").value;
+      document.getElementById("v7_layersLbl").textContent = `${layers} ${layers === 1 ? "слой" : layers < 5 ? "слоя" : "слоёв"}`;
+      const sp = wallSpecs[mat];
+
+      document.getElementById("v7_wallVis").innerHTML = Array.from({ length: 5 }, (_, i) => {
+        const active = i < layers;
+        return `<div class="v7-wall-blk" style="background:${active ? sp.clr : "var(--bg-deep)"};opacity:${active ? 1 : 0.28};color:#fff">${active ? sp.n : "Пусто"}</div>`;
+      }).join("");
+
+      const mult = tool === "tnt" ? 1 : tool === "crystal" ? 0.85 : tool === "wither" ? 0.65 : 2.2;
+      const units = Math.max(1, Math.ceil(layers * sp.hp * mult));
+      const unitLbl = tool === "tnt" ? "ТНТ" : tool === "crystal" ? "кристаллов" : tool === "wither" ? "черепов / залпов" : "сек копания";
+      const powder = tool === "tnt" ? units * 5 : 0;
+
+      document.getElementById("v7_raidOut").innerHTML = `
+        <div>
+          <div class="eyebrow">РАСЧЁТ ПРОБИТИЯ</div>
+          <div class="v7-big-num">${units} ${unitLbl}</div>
+          <div style="font-size:13px;color:var(--mut);margin-top:8px">${sp.note}</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="p-tile"><small>Слоёв защиты</small><strong>${layers}</strong></div>
+          <div class="p-tile"><small>${powder ? "Пороха для ТНТ" : "Рекомендация"}</small><strong>${powder ? powder + " шт." : "Кирка Бульдозер"}</strong></div>
+        </div>`;
+    }
+    ["v7_wallMat", "v7_layers", "v7_tool"].forEach(id => document.getElementById(id).addEventListener("input", calcRaid));
+
+    // Логика Симулятора Износа Брони
+    function calcDurability() {
+      const unb = Number(document.getElementById("v7_unbLvl").value);
+      const oxi = document.getElementById("v7_oxiOn").checked;
+      const hits = Number(document.getElementById("v7_hitsRange").value);
+      document.getElementById("v7_hitsLbl").textContent = hits + " ударов";
+
+      const baseHelmet = 407; // Прочность незеритового шлема (самая слабая часть сета)
+      const effectiveDur = Math.round(baseHelmet * (0.6 + 0.4 * unb) / (oxi ? 1.85 : 1));
+      const left = Math.max(0, effectiveDur - hits);
+      const pct = Math.round((left / effectiveDur) * 100);
+      const col = pct > 50 ? "var(--ok)" : pct > 20 ? "var(--warn)" : "var(--no)";
+
+      document.getElementById("v7_durOut").innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <span class="eyebrow">ЗАПАС ШЛЕМА (НЕЗЕРИТ)</span>
+          <strong style="font-family:var(--mono);font-size:20px;color:${col}">${pct}% (${left} уд.)</strong>
+        </div>
+        <div class="v7-bar-wrap"><div class="v7-bar-fill" style="width:${pct}%;background:${col}"></div></div>
+        <div style="font-size:13px;color:var(--mut)">${pct <= 25 ? "Критично! Пора прожимать /fix или менять сет." : oxi ? "Окисление II ускоряет поломку почти в 2 раза — следите за шлемом." : "Запас прочности стабильный."}</div>`;
+    }
+    ["v7_unbLvl", "v7_oxiOn", "v7_hitsRange"].forEach(id => document.getElementById(id).addEventListener("input", calcDurability));
+
+    window.addEventListener("keydown", e => {
+      if (!["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName) && e.key === "=") switchView("clans");
+    });
+
+    renderClan(); calcRaid(); calcDurability();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPart7_1);
+  else mountPart7_1();
+})();
+</script>
+<!-- === ЧАСТЬ 7 (МОДУЛЬ 7.2): ВКЛАДКА 13 (5-РЯДНЫЙ /CASES + ПЛАНИРОВЩИК БАЗЫ 12x8 + БИРЖА /AH) === -->
+<style>
+  .v72-hero{
+    background:linear-gradient(135deg,#081424 0%,#123759 54%,#081728 100%);
+    border:1px solid rgba(93,228,250,.38);border-radius:20px;padding:26px;margin-bottom:20px;
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;
+  }
+  .v72-h2{
+    margin:0;font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;
+    font-size:clamp(28px,4vw,44px);letter-spacing:-.048em;line-height:1.05;text-transform:uppercase;color:var(--txt);
+  }
+  .v72-slab{
+    display:inline-block;background:var(--cyan);color:var(--cyan-dark);border:1px solid rgba(205,248,255,.65);
+    border-radius:10px;padding:2px 16px 5px;transform:rotate(-1.3deg);box-shadow:0 4px 0 var(--cyan-shadow);
+    font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:clamp(22px,3.2vw,34px);
+    letter-spacing:-.048em;line-height:1;margin-left:6px;
+  }
+  .v72-split{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;padding:18px;align-items:start}
+  .v72-chest-scroll{overflow-x:auto}
+  .v72-chest-panel{
+    min-width:340px;background:#5c616c;border:3px solid #16191f;
+    box-shadow:inset 3px 3px 0 #8d94a3,inset -3px -3px 0 #31343b;border-radius:10px;padding:12px;
+  }
+  .v72-chest-hdr{
+    font-family:var(--mono);font-size:12px;font-weight:800;color:#5de4fa;text-shadow:1.5px 1.5px 0 #071921;
+    margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;
+  }
+  .v72-chest-9{display:grid;grid-template-columns:repeat(9,minmax(32px,1fr));gap:4px}
+  .v72-cslot{
+    position:relative;aspect-ratio:1;background:#43464f;
+    border-top:2px solid #26282e;border-left:2px solid #26282e;
+    border-right:2px solid #8a909e;border-bottom:2px solid #8a909e;
+    border-radius:3px;display:flex;align-items:center;justify-content:center;
+    transition:transform .1s,border-color .1s;user-select:none;
+  }
+  .v72-cslot.interactive{background:#525763;cursor:pointer}
+  .v72-cslot.interactive:hover{border-color:#5de4fa;transform:scale(1.08);z-index:5;box-shadow:0 0 0 2px var(--cyan)}
+  .v72-cslot.navslot{background:#2d3c4e;cursor:pointer}
+  .v72-cslot.navslot:hover{border-color:#fbbf24;transform:scale(1.06)}
+  .v72-cslot img{width:76%;height:76%;image-rendering:pixelated;pointer-events:none}
+  .v72-cslot-cnt{
+    position:absolute;bottom:1px;right:3px;font-family:var(--mono);font-size:10.5px;font-weight:800;
+    color:#fff;text-shadow:1.5px 1.5px 0 #000,-1px -1px 0 #000;pointer-events:none;
+  }
+  .v72-case-log{
+    background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:16px;
+    display:grid;gap:10px;align-content:start;
+  }
+
+  /* ПЛАНИРОВЩИК БАЗЫ 12x8 */
+  .v72-palette{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+  .v72-brush{
+    display:inline-flex;align-items:center;gap:7px;padding:7px 11px;border-radius:9px;
+    background:var(--bg-deep);border:1px solid var(--brd);color:var(--txt);font-size:12px;font-weight:700;cursor:pointer;
+  }
+  .v72-brush.act{border-color:var(--cyan);background:var(--cyan-dim);color:var(--cyan)}
+  .v72-brush i{width:12px;height:12px;border-radius:3px;display:inline-block}
+  .v72-base-wrap{overflow-x:auto}
+  .v72-base-grid{
+    display:grid;grid-template-columns:repeat(12,minmax(26px,1fr));gap:3px;min-width:340px;
+    background:#050811;padding:10px;border-radius:12px;border:1px solid var(--brd);user-select:none;
+  }
+  .v72-cell{
+    aspect-ratio:1;border-radius:4px;border:1px solid rgba(255,255,255,.07);background:#0c1320;
+    display:grid;place-items:center;font-family:var(--mono);font-size:10px;font-weight:800;cursor:crosshair;transition:transform .08s;
+  }
+  .v72-cell:hover{border-color:var(--cyan);transform:scale(1.06)}
+
+  .v72-ah-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px}
+  @media(max-width:980px){.v72-split,.v72-ah-grid{grid-template-columns:1fr}}
+</style>
+
+<script>
+(() => {
+  function mountPart7_2() {
+    const nav = document.getElementById("navTabs");
+    if (nav && !nav.querySelector('[data-view="market"]')) {
+      const btn = document.createElement("button");
+      btn.className = "nav-btn";
+      btn.dataset.view = "market";
+      btn.textContent = "13. Биржа и База";
+      btn.onclick = () => switchView("market");
+      nav.appendChild(btn);
+    }
+
+    const dock = document.getElementById("v7_dock");
+    if (dock && !dock.querySelector('[data-dview="market"]')) {
+      const db = document.createElement("button");
+      db.className = "v7-dock-btn";
+      db.dataset.dview = "market";
+      db.textContent = "Биржа";
+      db.onclick = () => {
+        switchView("market");
+        dock.querySelectorAll("[data-dview]").forEach(x => x.classList.toggle("act", x === db));
+      };
+      dock.insertBefore(db, document.getElementById("v7_snowToggleBtn"));
+    }
+
+    const main = document.querySelector("main.container");
+    if (main && !document.getElementById("view-market")) {
+      const sec = document.createElement("section");
+      sec.className = "view";
+      sec.id = "view-market";
+      sec.innerHTML = `
+        <div class="v72-hero">
+          <div>
+            <div class="eyebrow">ГЛОБАЛЬНОЕ ОБНОВЛЕНИЕ • 7.2</div>
+            <h2 class="v72-h2" style="margin-top:6px">БИРЖА, КЕЙСЫ <span class="v72-slab">И СХЕМА БАЗЫ</span></h2>
+            <p style="margin:10px 0 0;color:var(--mut);max-width:620px">Интерактивный 5-рядный сундук /cases (3×5 кейсов на странице), сетка-планировщик базы 12×8 и расчёт прибыли аукциона /ah.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-ice" onclick="copyText('/cases')">Копировать /cases</button>
+            <button class="btn-dark" onclick="copyText('/ah')">/ah</button>
+          </div>
+        </div>
+
+        <!-- 5-РЯДНЫЙ СУНДУК /CASES -->
+        <div class="nt-card">
+          <div class="nt-hdr">
+            <span>Симулятор меню /cases (5 rows • Стр. <strong id="v72_casePageLbl">1/2</strong>)</span>
+            <span style="color:var(--cyan);font-family:var(--mono)">Нажмите на любой кейс в 3 рядах</span>
+          </div>
+          <div class="v72-split">
+            <div class="v72-chest-scroll">
+              <div class="v72-chest-panel">
+                <div class="v72-chest-hdr">
+                  <span>МОИ КЕЙСЫ (/CASES)</span>
+                  <span style="color:#f0f8ff">Клик для открытия</span>
+                </div>
+                <div class="v72-chest-9" id="v72_casesGrid"></div>
+              </div>
+            </div>
+            <div class="v72-case-log">
+              <div class="eyebrow">РЕЗУЛЬТАТ ОТКРЫТИЯ</div>
+              <div id="v72_caseOut" style="padding:14px;border-radius:10px;background:var(--card);border:1px solid var(--brd);font-size:14px">
+                Нажмите на кейс в сундуке (слоты 11–15, 20–24, 29–33) или на кнопки 38–42 в нижнем ряду.
+              </div>
+              <div style="font-size:12px;color:var(--mut)">Открыто кейсов на странице: <strong id="v72_openedCnt" style="color:var(--cyan);font-family:var(--mono)">0</strong></div>
+              <div id="v72_caseHistory" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ПЛАНИРОВЩИК БАЗЫ 12x8 -->
+        <div class="nt-card">
+          <div class="nt-hdr">
+            <span>Планировщик базы и фармилки (Сетка 12×8)</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <button class="rf-btn" id="v72_preFarm">Пресет: Фармилка ⚡</button>
+              <button class="rf-btn" id="v72_preVault">Пресет: Сейф 5×5</button>
+              <button class="rf-btn" id="v72_clearGrid">Очистить</button>
+            </div>
+          </div>
+          <div style="padding:18px;display:grid;gap:12px">
+            <div class="v72-palette" id="v72_brushBar"></div>
+            <div class="v72-base-wrap"><div class="v72-base-grid" id="v72_baseGrid"></div></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;background:var(--bg-deep);border:1px solid var(--brd);border-radius:12px;padding:12px 14px">
+              <div id="v72_baseStats" style="font-family:var(--mono);font-size:12px;color:var(--mut)">Расставьте блоки кликом или протяжкой мыши</div>
+              <button class="btn-ice" id="v72_exportBaseBtn" style="padding:8px 14px;font-size:12px">Скопировать схему</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- КАЛЬКУЛЯТОР БИРЖИ /AH -->
+        <div class="nt-card">
+          <div class="nt-hdr"><span>Калькулятор торговой биржи /ah (auction.sk)</span><span style="color:var(--cyan);font-family:var(--mono)">Расчёт партии и прибыли</span></div>
+          <div class="v72-ah-grid">
+            <div style="display:grid;gap:10px">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div><label style="font-size:12px;color:var(--mut)">Ваш ранг:</label><select id="v72_ahRank" class="m-inp" style="margin:4px 0 0"></select></div>
+                <div><label style="font-size:12px;color:var(--mut)">Лот на продажу:</label>
+                  <select id="v72_ahItem" class="m-inp" style="margin:4px 0 0">
+                    <option value="Сфера Ареса|850000|1250000">Сфера Ареса</option>
+                    <option value="Талисман Крушителя|1400000|2100000">Талисман Крушителя</option>
+                    <option value="Потрошитель богов|1100000|1650000">Потрошитель богов</option>
+                    <option value="Бирюзовый мешок (4x64 опыта)|120000|210000">Мешок опыта 4x64</option>
+                    <option value="Зачарованные яблоки (64 шт.)|320000|480000">Стак чар. яблок</option>
+                  </select>
+                </div>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                <div><label style="font-size:12px;color:var(--mut)">Цена закупки ($):</label><input type="number" id="v72_ahBuy" class="m-inp" style="margin:4px 0 0" value="850000"></div>
+                <div><label style="font-size:12px;color:var(--mut)">Цена продажи ($):</label><input type="number" id="v72_ahSell" class="m-inp" style="margin:4px 0 0" value="1250000"></div>
+              </div>
+              <div>
+                <label style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:4px">
+                  <span>Используемых слотов /ah:</span>
+                  <strong id="v72_ahSlotsLbl" style="color:var(--cyan);font-family:var(--mono)">6</strong>
+                </label>
+                <input type="range" id="v72_ahSlotsRange" min="1" max="30" value="6" style="width:100%;accent-color:var(--cyan)">
+              </div>
+            </div>
+            <div id="v72_ahOut" style="background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:12px"></div>
+          </div>
+        </div>
+      `;
+      main.appendChild(sec);
+    }
+
+    // 1. 5-РЯДНЫЙ СУНДУК /CASES (45 СЛОТОВ: 11..15, 20..24, 29..33 + КНОПКИ 38..42)
+    let casePage = 1, casesOpened = 0, caseHist = [];
+    const casePool = [
+      { n: "Донат-кейс", ico: "item/nether_star.png", rar: "Донат", clr: "#fbbf24", drops: ["Барон (30д)", "Рыцарь (30д)", "Берсерк (30д)", "Князь (30д)", "Абсолют (30д)"] },
+      { n: "Сфера-кейс", ico: "block/crying_obsidian.png", rar: "Артефакты", clr: "#c084fc", drops: ["Сфера Эрида", "Сфера Ареса", "Сфера Хаоса", "Сфера Гидры", "Сфера Бестии"] },
+      { n: "Талисман-кейс", ico: "item/totem_of_undying.png", rar: "PvP", clr: "#ff4d6d", drops: ["Талисман Вихря", "Талисман Раздора", "Талисман Ярости", "Талисман Крушителя"] },
+      { n: "Бесплатный кейс", ico: "item/emerald.png", rar: "Ежедневный", clr: "#34d399", drops: ["50.000$", "16 Зарядов ветра", "8 Золотых яблок", "25 Кэшбэка ⚡"] },
+      { n: "Кейс Ресурсов", ico: "item/netherite_ingot.png", rar: "База", clr: "#5de4fa", drops: ["8 Незеритовых слитков", "Белый шалкер", "Бирюзовый мешок 4x64", "Блок дамагер"] }
+    ];
+    const activeSlots = new Set([11,12,13,14,15, 20,21,22,23,24, 29,30,31,32,33]);
+
+    function renderCasesChest() {
+      document.getElementById("v72_casePageLbl").textContent = `${casePage}/2`;
+      const grid = document.getElementById("v72_casesGrid");
+      let html = "";
+      for (let i = 0; i < 45; i++) {
+        if (activeSlots.has(i)) {
+          const ci = casePool[(i + casePage) % casePool.length];
+          html += `<div class="v72-cslot interactive" data-cs="${i}" title="${ci.n} (${ci.rar})"><img src="${mcUrl(ci.ico)}" onerror="mcErr(this)" alt=""><span class="v72-cslot-cnt">${((i + casePage) % 3) + 1}</span></div>`;
+        } else if (i === 38) {
+          html += `<div class="v72-cslot navslot" data-cnav="prev" title="Предыдущая страница"><img src="${mcUrl("item/arrow.png")}" alt=""></div>`;
+        } else if (i === 39) {
+          html += `<div class="v72-cslot navslot" data-cnav="shop" title="Магазин кейсов"><img src="${mcUrl("item/gold_ingot.png")}" alt=""></div>`;
+        } else if (i === 40) {
+          html += `<div class="v72-cslot navslot" data-cnav="info" title="Информация о шансах"><img src="${mcUrl("item/book.png")}" alt=""></div>`;
+        } else if (i === 41) {
+          html += `<div class="v72-cslot navslot" data-cnav="free" title="Бесплатный кейс"><img src="${mcUrl("item/emerald.png")}" alt=""></div>`;
+        } else if (i === 42) {
+          html += `<div class="v72-cslot navslot" data-cnav="next" title="Следующая страница"><img src="${mcUrl("item/spectral_arrow.png")}" onerror="this.src='${mcUrl("item/arrow.png")}'" alt=""></div>`;
+        } else {
+          html += `<div class="v72-cslot"></div>`;
+        }
+      }
+      grid.innerHTML = html;
+
+      grid.querySelectorAll("[data-cs]").forEach(el => el.onclick = () => {
+        const idx = +el.dataset.cs;
+        const ci = casePool[(idx + casePage) % casePool.length];
+        const drop = ci.drops[Math.floor(Math.random() * ci.drops.length)];
+        casesOpened++;
+        document.getElementById("v72_openedCnt").textContent = casesOpened;
+        if (typeof playSfx === "function") playSfx("win");
+        if (typeof spawnConfetti === "function") spawnConfetti(ci.clr);
+        document.getElementById("v72_caseOut").innerHTML = `<div style="color:${ci.clr};font-family:var(--mono);font-size:11.5px">${ci.n} • ${ci.rar}</div><div style="font-size:20px;font-weight:800;margin-top:4px">${drop}</div>`;
+        caseHist = [{ d: drop, c: ci.clr }, ...caseHist].slice(0, 6);
+        document.getElementById("v72_caseHistory").innerHTML = caseHist.map(h => `<span class="recent-pill" style="border-color:${h.c};color:${h.c}">${h.d}</span>`).join("");
+      });
+
+      grid.querySelectorAll("[data-cnav]").forEach(el => el.onclick = () => {
+        const act = el.dataset.cnav;
+        if (typeof playSfx === "function") playSfx("click");
+        if (act === "prev") { casePage = 1; renderCasesChest(); }
+        else if (act === "next") { casePage = 2; renderCasesChest(); }
+        else if (act === "shop") document.getElementById("v72_caseOut").innerHTML = `<strong>Магазин кейсов /cases:</strong> купите ключи в игре за ⚡ или на сайте в разделе «Магазин».`;
+        else if (act === "info") document.getElementById("v72_caseOut").innerHTML = `<strong>Меню 5×9:</strong> 15 кейсов на страницу (слоты 11–15, 20–24, 29–33), нижняя панель управления 38–42 (cases.sk v12.4).`;
+        else if (act === "free") document.getElementById("v72_caseOut").innerHTML = `<strong style="color:#34d399">Бесплатный кейс:</strong> доступен за время игры в меню /cases!`;
+      });
+    }
+
+    // 2. ПЛАНИРОВЩИК БАЗЫ 12x8
+    const brushes = [
+      { id: "obs", n: "Обсидиан", tag: "OB", bg: "#2e1065", clr: "#e9d5ff" },
+      { id: "chest", n: "Сундук", tag: "CH", bg: "#78350f", clr: "#fde68a" },
+      { id: "shulk", n: "Шалкер", tag: "SH", bg: "#334155", clr: "#f8fafc" },
+      { id: "dmg", n: "Дамагер ⚡", tag: "DM", bg: "#7f1d1d", clr: "#fca5a5" },
+      { id: "chunk", n: "Прогрузчик", tag: "1x1", bg: "#0e7490", clr: "#cffafe" },
+      { id: "water", n: "Вода", tag: "W", bg: "#1d4ed8", clr: "#bfdbfe" },
+      { id: "spawner", n: "Спавнер", tag: "SP", bg: "#1e293b", clr: "#5de4fa" },
+      { id: "empty", n: "Ластик", tag: "", bg: "#0c1320", clr: "#64748b" }
+    ];
+    let curBrush = "obs", painting = false;
+    let baseCells = JSON.parse(localStorage.getItem("nt_v72_base") || "null") || Array(96).fill("empty");
+
+    function renderBrushes() {
+      document.getElementById("v72_brushBar").innerHTML = brushes.map(b =>
+        `<button class="v72-brush ${b.id === curBrush ? "act" : ""}" data-br="${b.id}"><i style="background:${b.bg};border:1px solid rgba(255,255,255,.3)"></i><span>${b.n}</span></button>`
+      ).join("");
+      document.querySelectorAll("[data-br]").forEach(b => b.onclick = () => {
+        curBrush = b.dataset.br;
+        if (typeof playSfx === "function") playSfx("click");
+        renderBrushes();
+      });
+    }
+    function renderBaseGrid() {
+      const grid = document.getElementById("v72_baseGrid");
+      grid.innerHTML = baseCells.map((val, i) => {
+        const b = brushes.find(x => x.id === val) || brushes[7];
+        return `<div class="v72-cell" data-ci="${i}" style="background:${b.bg};color:${b.clr}">${b.tag}</div>`;
+      }).join("");
+      const paintCell = idx => {
+        if (baseCells[idx] === curBrush) return;
+        baseCells[idx] = curBrush;
+        localStorage.setItem("nt_v72_base", JSON.stringify(baseCells));
+        const cell = grid.querySelector(`[data-ci="${idx}"]`);
+        const b = brushes.find(x => x.id === curBrush);
+        if (cell && b) { cell.style.background = b.bg; cell.style.color = b.clr; cell.textContent = b.tag; }
+        updateBaseStats();
+      };
+      grid.querySelectorAll(".v72-cell").forEach(el => {
+        el.onmousedown = () => { painting = true; paintCell(+el.dataset.ci); };
+        el.onmouseenter = () => { if (painting) paintCell(+el.dataset.ci); };
+      });
+      updateBaseStats();
+    }
+    window.addEventListener("mouseup", () => { painting = false; });
+
+    function updateBaseStats() {
+      const cnt = k => baseCells.filter(x => x === k).length;
+      document.getElementById("v72_baseStats").textContent =
+        `Обсидиан: ${cnt("obs")} | Сундуки/Шалкеры: ${cnt("chest") + cnt("shulk")} | Дамагеры: ${cnt("dmg")} | Прогрузчики: ${cnt("chunk")} | Спавнеры: ${cnt("spawner")}`;
+    }
+
+    document.getElementById("v72_clearGrid").onclick = () => {
+      baseCells = Array(96).fill("empty");
+      localStorage.setItem("nt_v72_base", JSON.stringify(baseCells));
+      renderBaseGrid(); if (typeof playSfx === "function") playSfx("click");
+    };
+    document.getElementById("v72_preVault").onclick = () => {
+      baseCells = Array(96).fill("empty");
+      for (let r = 1; r <= 6; r++) for (let c = 3; c <= 8; c++) {
+        const i = r * 12 + c;
+        if (r === 1 || r === 6 || c === 3 || c === 8) baseCells[i] = "obs";
+        else if (r === 2 || r === 5) baseCells[i] = "chest";
+        else baseCells[i] = "shulk";
+      }
+      localStorage.setItem("nt_v72_base", JSON.stringify(baseCells));
+      renderBaseGrid(); if (typeof playSfx === "function") playSfx("pop");
+    };
+    document.getElementById("v72_preFarm").onclick = () => {
+      baseCells = Array(96).fill("empty");
+      for (let r = 1; r <= 6; r++) for (let c = 2; c <= 9; c++) {
+        const i = r * 12 + c;
+        if (r === 1 || r === 6 || c === 2 || c === 9) baseCells[i] = "obs";
+        else if (r === 3 && (c === 5 || c === 6)) baseCells[i] = "spawner";
+        else if (r === 4 && c === 5) baseCells[i] = "dmg";
+        else if (r === 4 && c === 6) baseCells[i] = "chunk";
+        else if (r === 5 && (c === 4 || c === 7)) baseCells[i] = "chest";
+        else baseCells[i] = "water";
+      }
+      localStorage.setItem("nt_v72_base", JSON.stringify(baseCells));
+      renderBaseGrid(); if (typeof playSfx === "function") playSfx("pop");
+    };
+    document.getElementById("v72_exportBaseBtn").onclick = () => {
+      const rows = [];
+      for (let r = 0; r < 8; r++) rows.push(baseCells.slice(r * 12, r * 12 + 12).map(v => (brushes.find(x => x.id === v)?.tag || ".").padEnd(3, " ")).join(" "));
+      if (typeof copyText === "function") copyText("СХЕМА БАЗЫ NEWTIME (12x8):\n" + rows.join("\n"));
+    };
+
+    // 3. КАЛЬКУЛЯТОР БИРЖИ /AH
+    const ahRank = document.getElementById("v72_ahRank");
+    const ahItem = document.getElementById("v72_ahItem");
+    const ahBuy = document.getElementById("v72_ahBuy");
+    const ahSell = document.getElementById("v72_ahSell");
+    const ahSlots = document.getElementById("v72_ahSlotsRange");
+    ahRank.innerHTML = ranks.map(r => `<option value="${r.id}">${r.name} (${r.auc} слотов)</option>`).join("");
+    ahRank.value = "knyaz";
+
+    ahRank.onchange = () => {
+      const r = ranks.find(x => x.id === ahRank.value) || ranks[0];
+      ahSlots.max = r.auc;
+      ahSlots.value = r.auc;
+      calcAh();
+    };
+    ahItem.onchange = () => {
+      const [, b, s] = ahItem.value.split("|");
+      ahBuy.value = b; ahSell.value = s;
+      calcAh();
+    };
+    function calcAh() {
+      const r = ranks.find(x => x.id === ahRank.value) || ranks[0];
+      if (Number(ahSlots.value) > r.auc) ahSlots.value = r.auc;
+      ahSlots.max = r.auc;
+      const slots = Number(ahSlots.value);
+      document.getElementById("v72_ahSlotsLbl").textContent = `${slots} / ${r.auc}`;
+      const buy = Number(ahBuy.value || 0), sell = Number(ahSell.value || 0);
+      const profitOne = sell - buy;
+      const totalProfit = profitOne * slots;
+      const roi = buy > 0 ? Math.round((profitOne / buy) * 100) : 0;
+
+      document.getElementById("v72_ahOut").innerHTML = `
+        <div>
+          <div class="eyebrow">ПРИБЫЛЬ С ОДНОГО КРУГА /AH</div>
+          <div class="v7-big-num" style="color:${totalProfit >= 0 ? "var(--ok)" : "var(--no)"}">${totalProfit >= 0 ? "+" : ""}${totalProfit.toLocaleString("ru-RU")} $</div>
+          <div style="font-size:13px;color:var(--mut);margin-top:6px">С 1 слота: <strong style="color:var(--txt);font-family:var(--mono)">${profitOne.toLocaleString("ru-RU")} $</strong> (маржа ${roi}%)</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="p-tile"><small>Затраты на закупку</small><strong>${(buy * slots).toLocaleString("ru-RU")} $</strong></div>
+          <div class="p-tile"><small>Оборот с продажи</small><strong style="color:var(--cyan)">${(sell * slots).toLocaleString("ru-RU")} $</strong></div>
+        </div>`;
+    }
+    [ahBuy, ahSell, ahSlots].forEach(el => el.addEventListener("input", calcAh));
+
+    window.addEventListener("keydown", e => {
+      if (!["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName) && e.key === "[") switchView("market");
+    });
+
+    renderCasesChest(); renderBrushes(); renderBaseGrid(); calcAh();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPart7_2);
+  else mountPart7_2();
+})();
+</script>
+<!-- === ЧАСТЬ 7 (МОДУЛЬ 7.3 ФИНАЛ): ВКЛАДКА 14 (PVP-РЕАКЦИЯ НА ХОТБАР + 12 АЧИВОК ПОРТАЛА) === -->
+<style>
+  .v73-hero{
+    background:linear-gradient(135deg,#081426 0%,#153b5e 54%,#071626 100%);
+    border:1px solid rgba(93,228,250,.4);border-radius:20px;padding:26px;margin-bottom:20px;
+    display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;
+  }
+  .v73-h2{
+    margin:0;font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;
+    font-size:clamp(28px,4vw,44px);letter-spacing:-.048em;line-height:1.05;text-transform:uppercase;color:var(--txt);
+  }
+  .v73-slab{
+    display:inline-block;background:var(--cyan);color:var(--cyan-dark);border:1px solid rgba(205,248,255,.65);
+    border-radius:10px;padding:2px 16px 5px;transform:rotate(-1.3deg);box-shadow:0 4px 0 var(--cyan-shadow);
+    font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:clamp(22px,3.2vw,34px);
+    letter-spacing:-.048em;line-height:1;margin-left:6px;
+  }
+  .v73-trainer-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;padding:18px}
+  .v73-screen{
+    background:#050811;border:2px solid var(--brd);border-radius:16px;padding:22px;min-height:240px;
+    display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:14px;text-align:center;
+    transition:border-color .15s,background .15s;
+  }
+  .v73-screen.wait{border-color:#f59e0b;background:rgba(245,158,11,.06)}
+  .v73-screen.go{border-color:#ff4d6d;background:rgba(255,77,109,.12)}
+  .v73-screen.win{border-color:#10b981;background:rgba(16,185,129,.1)}
+  .v73-hotbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%;max-width:380px}
+  .v73-slot{
+    background:#464952;border-top:2px solid #26282e;border-left:2px solid #26282e;
+    border-right:2px solid #8a909e;border-bottom:2px solid #8a909e;border-radius:8px;
+    padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;
+    transition:transform .08s,border-color .1s;position:relative;
+  }
+  .v73-slot:hover{border-color:var(--cyan);transform:translateY(-2px)}
+  .v73-slot:active{transform:scale(.95)}
+  .v73-slot.target{box-shadow:0 0 0 2px #ff4d6d}
+  .v73-slot img{width:34px;height:34px;image-rendering:pixelated;pointer-events:none}
+  .v73-slot span{font-family:var(--mono);font-size:10px;color:#fff;font-weight:800;text-shadow:1px 1px 0 #000}
+  .v73-slot b{position:absolute;top:3px;left:5px;font-family:var(--mono);font-size:10px;color:#5de4fa}
+
+  .v73-ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:12px;padding:18px}
+  .v73-ach{
+    background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:14px;
+    display:flex;align-items:flex-start;gap:12px;opacity:.55;transition:.16s;
+  }
+  .v73-ach.done{opacity:1;border-color:var(--cyan);background:linear-gradient(145deg,rgba(93,228,250,.09),var(--bg-deep) 65%)}
+  .v73-ach-ico{
+    width:42px;height:42px;border-radius:10px;border:1px solid var(--brd);background:var(--card);
+    display:grid;place-items:center;flex-shrink:0;
+  }
+  .v73-ach-ico img{width:28px;height:28px;image-rendering:pixelated}
+  @media(max-width:960px){.v73-trainer-grid{grid-template-columns:1fr}}
+</style>
+
+<script>
+(() => {
+  function mountPart7_3() {
+    const nav = document.getElementById("navTabs");
+    if (nav && !nav.querySelector('[data-view="arena"]')) {
+      const btn = document.createElement("button");
+      btn.className = "nav-btn";
+      btn.dataset.view = "arena";
+      btn.textContent = "14. Реакция и Ачивки";
+      btn.onclick = () => switchView("arena");
+      nav.appendChild(btn);
+    }
+
+    const dock = document.getElementById("v7_dock");
+    if (dock && !dock.querySelector('[data-dview="arena"]')) {
+      const db = document.createElement("button");
+      db.className = "v7-dock-btn";
+      db.dataset.dview = "arena";
+      db.textContent = "Реакция";
+      db.onclick = () => {
+        switchView("arena");
+        dock.querySelectorAll("[data-dview]").forEach(x => x.classList.toggle("act", x === db));
+      };
+      dock.insertBefore(db, document.getElementById("v7_snowToggleBtn"));
+    }
+
+    const main = document.querySelector("main.container");
+    if (main && !document.getElementById("view-arena")) {
+      const sec = document.createElement("section");
+      sec.className = "view";
+      sec.id = "view-arena";
+      sec.innerHTML = `
+        <div class="v73-hero">
+          <div>
+            <div class="eyebrow">ГЛОБАЛЬНОЕ ОБНОВЛЕНИЕ • 7.3 ФИНАЛ</div>
+            <h2 class="v73-h2" style="margin-top:6px">PVP-РЕАКЦИЯ <span class="v73-slab">И 12 АЧИВОК</span></h2>
+            <p style="margin:10px 0 0;color:var(--mut);max-width:620px">Тренировка скорости прожатия тотема, Ауры Небес, яблока и жемчуга в миллисекундах + единая система достижений портала NewTime.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-ice" id="v73_exportCardBtn">Экспорт карточки игрока</button>
+            <button class="btn-dark" id="v73_recheckAchBtn">Обновить ачивки</button>
+          </div>
+        </div>
+
+        <!-- ТРЕНАЖЁР PVP-РЕАКЦИИ -->
+        <div class="nt-card">
+          <div class="nt-hdr">
+            <span>Тренажёр PvP-тайминга (клавиши 1–4 во время раунда или клик)</span>
+            <span style="font-family:var(--mono);color:var(--cyan)">Рекорд: <strong id="v73_bestMsLbl">—</strong></span>
+          </div>
+          <div class="v73-trainer-grid">
+            <div class="v73-screen" id="v73_screen">
+              <div class="eyebrow" id="v73_promptTag">ГОТОВ К ТРЕНИРОВКЕ</div>
+              <div id="v73_promptMain" style="font-family:'Montserrat',sans-serif;font-style:italic;font-weight:900;font-size:24px;letter-spacing:-.03em">
+                НАЖМИТЕ «НАЧАТЬ РАУНД»
+              </div>
+              <div class="v73-hotbar" id="v73_hotbar">
+                <button class="v73-slot" data-slot="0"><b>1</b><img src="${mcUrl("item/totem_of_undying.png")}" onerror="mcErr(this)" alt=""><span>Тотем</span></button>
+                <button class="v73-slot" data-slot="1"><b>2</b><img src="${mcUrl("item/phantom_membrane.png")}" style="filter:sepia(1) hue-rotate(132deg) saturate(5)" onerror="mcErr(this)" alt=""><span>Аура</span></button>
+                <button class="v73-slot" data-slot="2"><b>3</b><img src="${mcUrl("item/golden_apple.png")}" onerror="mcErr(this)" alt=""><span>Яблоко</span></button>
+                <button class="v73-slot" data-slot="3"><b>4</b><img src="${mcUrl("item/ender_pearl.png")}" onerror="mcErr(this)" alt=""><span>Перл</span></button>
+              </div>
+              <button class="btn-ice" id="v73_startBtn">Начать раунд</button>
+            </div>
+
+            <div style="background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:18px;display:grid;gap:10px;align-content:start">
+              <div class="eyebrow">СТАТИСТИКА ТРЕНИРОВКИ</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                <div class="p-tile"><small>Последний замер</small><strong id="v73_lastMs">—</strong></div>
+                <div class="p-tile"><small>Лучший тайминг</small><strong id="v73_bestMs2" style="color:var(--cyan)">—</strong></div>
+                <div class="p-tile"><small>Серия (Комбо)</small><strong id="v73_comboLbl">0</strong></div>
+                <div class="p-tile"><small>Оценка реакции</small><strong id="v73_gradeLbl">—</strong></div>
+              </div>
+              <div style="font-size:12.5px;color:var(--mut);line-height:1.45">
+                Совет: на сервере 1.21.4+ старайтесь держать тотем/сферу в левой руке, а Ауру Небес и Перл — на удобных слотах 1–4.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 12 ГЛОБАЛЬНЫХ ДОСТИЖЕНИЙ ПОРТАЛА -->
+        <div class="nt-card">
+          <div class="nt-hdr">
+            <span>Глобальные достижения портала NewTime</span>
+            <span style="font-family:var(--mono);color:var(--cyan)" id="v73_achSummary">0/12 • Новичок</span>
+          </div>
+          <div style="padding:16px 18px 0">
+            <div class="ready-bar" style="margin:0;height:8px"><div class="ready-fill" id="v73_achBar" style="background:linear-gradient(90deg,var(--cyan),#10b981)"></div></div>
+          </div>
+          <div class="v73-ach-grid" id="v73_achGrid"></div>
+        </div>
+      `;
+      main.appendChild(sec);
+    }
+
+    // 1. ТРЕНАЖЁР PVP-РЕАКЦИИ
+    const drills = [
+      { slot: 0, tag: "УГРОЗА СМЕРТИ!", msg: "КРИТ БУЛАВОЙ — ПРОЖМИ ТОТЕМ [1]" },
+      { slot: 1, tag: "ДЕБАФФ ШОК-СФЕРЫ!", msg: "ПРОЖМИ АУРУ НЕБЕС [2]" },
+      { slot: 2, tag: "МАЛО ЗДОРОВЬЯ!", msg: "СЪЕШЬ ЗОЛОТОЕ ЯБЛОКО [3]" },
+      { slot: 3, tag: "ВРАГ КИНУЛ КЛЕТКУ!", msg: "БРОСЬ ЭНДЕР-ПЕРЛ [4]" }
+    ];
+    let arenaState = "idle", targetSlot = 0, goTime = 0, waitTimer = null;
+    let bestMs = Number(localStorage.getItem("nt_v73_best_ms") || "0");
+    let combo = 0;
+
+    const scr = document.getElementById("v73_screen");
+    const pTag = document.getElementById("v73_promptTag");
+    const pMain = document.getElementById("v73_promptMain");
+    const startBtn = document.getElementById("v73_startBtn");
+
+    function updateTrainerStats(lastMs = null) {
+      const bTxt = bestMs > 0 ? `${bestMs} ms` : "—";
+      document.getElementById("v73_bestMsLbl").textContent = bTxt;
+      document.getElementById("v73_bestMs2").textContent = bTxt;
+      document.getElementById("v73_comboLbl").textContent = combo;
+      if (lastMs !== null) {
+        document.getElementById("v73_lastMs").textContent = `${lastMs} ms`;
+        document.getElementById("v73_gradeLbl").textContent =
+          lastMs < 240 ? "Киберспорт" : lastMs < 380 ? "Отлично" : lastMs < 550 ? "Норма" : "Тренируйся";
+      }
+    }
+
+    function startRound() {
+      clearTimeout(waitTimer);
+      arenaState = "wait";
+      scr.className = "v73-screen wait";
+      document.querySelectorAll(".v73-slot").forEach(s => s.classList.remove("target"));
+      pTag.textContent = "ВНИМАНИЕ...";
+      pMain.textContent = "ЖДИТЕ СИГНАЛ АТАКИ";
+      startBtn.disabled = true;
+      if (typeof playSfx === "function") playSfx("click");
+
+      waitTimer = setTimeout(() => {
+        targetSlot = Math.floor(Math.random() * 4);
+        const d = drills[targetSlot];
+        arenaState = "go";
+        goTime = performance.now();
+        scr.className = "v73-screen go";
+        pTag.textContent = d.tag;
+        pMain.textContent = d.msg;
+        document.querySelector(`.v73-slot[data-slot="${targetSlot}"]`)?.classList.add("target");
+        if (typeof playSfx === "function") playSfx("pop");
+      }, 1100 + Math.random() * 1900);
+    }
+
+    function handleSlotPress(idx) {
+      if (arenaState === "idle") return;
+      if (arenaState === "wait") {
+        clearTimeout(waitTimer);
+        arenaState = "idle";
+        combo = 0;
+        scr.className = "v73-screen";
+        pTag.textContent = "ФАЛЬСТАРТ!";
+        pMain.textContent = "Слишком рано, дождитесь сигнала";
+        startBtn.disabled = false;
+        if (typeof playSfx === "function") playSfx("err");
+        updateTrainerStats();
+        return;
+      }
+      if (arenaState === "go") {
+        const ms = Math.round(performance.now() - goTime);
+        arenaState = "idle";
+        startBtn.disabled = false;
+        document.querySelectorAll(".v73-slot").forEach(s => s.classList.remove("target"));
+        if (idx === targetSlot) {
+          combo++;
+          if (!bestMs || ms < bestMs) {
+            bestMs = ms;
+            localStorage.setItem("nt_v73_best_ms", String(bestMs));
+          }
+          scr.className = "v73-screen win";
+          pTag.textContent = "УСПЕШНО ПРОЖАТО!";
+          pMain.textContent = `${ms} ms • Серия: ${combo}`;
+          if (typeof playSfx === "function") playSfx(ms < 350 ? "mythic" : "win");
+          updateTrainerStats(ms);
+          renderAchievements();
+        } else {
+          combo = 0;
+          scr.className = "v73-screen";
+          pTag.textContent = "ПРОМАХ СЛОТОМ!";
+          pMain.textContent = `Нужен был слот [${targetSlot + 1}], а не [${idx + 1}]`;
+          if (typeof playSfx === "function") playSfx("err");
+          updateTrainerStats();
+        }
+      }
+    }
+
+    startBtn.onclick = startRound;
+    document.querySelectorAll(".v73-slot").forEach(el => {
+      el.onclick = () => handleSlotPress(+el.dataset.slot);
+    });
+
+    // Перехват 1-4 в фазе capture только во время активного раунда на вкладке 14
+    window.addEventListener("keydown", e => {
+      if (["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+      if (e.key === "]") { switchView("arena"); return; }
+      const onArena = document.getElementById("view-arena")?.classList.contains("act");
+      if (onArena && (arenaState === "wait" || arenaState === "go") && ["1", "2", "3", "4"].includes(e.key)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        handleSlotPress(Number(e.key) - 1);
+      }
+    }, true);
+
+    // 2. СИСТЕМА 12 ГЛОБАЛЬНЫХ ДОСТИЖЕНИЙ ПОРТАЛА
+    let visitedTabs = new Set(JSON.parse(localStorage.getItem("nt_v73_tabs") || '["shop"]'));
+    document.querySelectorAll(".nav-btn").forEach(b => b.addEventListener("click", () => {
+      if (b.dataset.view) {
+        visitedTabs.add(b.dataset.view);
+        localStorage.setItem("nt_v73_tabs", JSON.stringify([...visitedTabs]));
+        renderAchievements();
+      }
+    }));
+
+    const achDefs = [
+      { id: "nick", ico: "item/book.png", n: "Имя выжившего", desc: "Укажите свой игровой ник в профиле или превью", check: () => !!(localStorage.getItem("nt_nick") || "").trim() },
+      { id: "tabs", ico: "item/ender_eye.png", n: "Исследователь портала", desc: "Посетите минимум 5 разных вкладок сайта", check: () => visitedTabs.size >= 5 },
+      { id: "alltabs", ico: "item/nether_star.png", n: "Знаток NewTime", desc: "Посетите 10 или больше вкладок портала", check: () => visitedTabs.size >= 10 },
+      { id: "spin", ico: "item/emerald.png", n: "Испытать удачу", desc: "Прокрутите донат-кейс в рулетке хотя бы 1 раз", check: () => Number(localStorage.getItem("nt_spins") || "0") >= 1 },
+      { id: "promo", ico: "item/gold_ingot.png", n: "Секрет «БЕЗ ГРАНИЦ»", desc: "Найдите и активируйте секретный промокод Lent9i", check: () => localStorage.getItem("nt_promo") === "Lent9i" },
+      { id: "wish", ico: "item/diamond.png", n: "Цель доната", desc: "Добавьте любую привилегию в список желаемого (♡)", check: () => JSON.parse(localStorage.getItem("nt_wishlist") || "[]").length >= 1 },
+      { id: "rules", ico: "item/enchanted_book.png", n: "Юрист сервера", desc: "Добавьте хотя бы 1 пункт правил в избранное (★)", check: () => JSON.parse(localStorage.getItem("nt_fav_rules") || "[]").length >= 1 },
+      { id: "snow", ico: "item/snowball.png", n: "Зимний рейдер", desc: "Наберите 1000 ❄ в мини-игре Стража Снежинок", check: () => (JSON.parse(localStorage.getItem("nt_f6_game") || "{}").snow || 0) >= 1000 },
+      { id: "clan", ico: "item/netherite_sword.png", n: "Основатель клана", desc: "Соберите клан минимум из 2 участников во вкладке 12", check: () => (JSON.parse(localStorage.getItem("nt_v7_clan") || "{}").members || []).length >= 2 },
+      { id: "base", ico: "block/obsidian.png", n: "Архитектор базы", desc: "Разместите минимум 10 блоков в планировщике 12×8", check: () => JSON.parse(localStorage.getItem("nt_v72_base") || "[]").filter(x => x !== "empty").length >= 10 },
+      { id: "goals", ico: "item/experience_bottle.png", n: "План на вайп", desc: "Выполните хотя бы 2 цели в трекере вайпа", check: () => JSON.parse(localStorage.getItem("nt_wipe_goals") || "[]").filter(g => g.d).length >= 2 },
+      { id: "pvp", ico: "item/totem_of_undying.png", n: "Молниеносный тотем", desc: "Покажите реакцию быстрее 400 ms в тренажёре PvP", check: () => Number(localStorage.getItem("nt_v73_best_ms") || "9999") < 400 }
+    ];
+
+    function renderAchievements() {
+      let unlocked = 0;
+      const html = achDefs.map(a => {
+        const ok = a.check();
+        if (ok) unlocked++;
+        return `<div class="v73-ach ${ok ? "done" : ""}">
+          <div class="v73-ach-ico"><img src="${mcUrl(a.ico)}" onerror="mcErr(this)" alt=""></div>
+          <div>
+            <div style="font-weight:800;font-size:13.5px;color:${ok ? "var(--cyan)" : "var(--txt)"}">${a.n}</div>
+            <div style="font-size:12px;color:var(--mut);margin-top:2px">${a.desc}</div>
+            <div style="font-family:var(--mono);font-size:10.5px;margin-top:5px;color:${ok ? "var(--ok)" : "var(--dim)"}">${ok ? "ОТКРЫТО" : "ЗАКРЫТО"}</div>
+          </div>
+        </div>`;
+      }).join("");
+      document.getElementById("v73_achGrid").innerHTML = html;
+      const pct = Math.round((unlocked / achDefs.length) * 100);
+      const rankTitle = unlocked >= 11 ? "Легенда NewTime" : unlocked >= 7 ? "Мастер PvP" : unlocked >= 4 ? "Исследователь" : "Новичок";
+      document.getElementById("v73_achSummary").textContent = `${unlocked}/12 (${pct}%) • ${rankTitle}`;
+      document.getElementById("v73_achBar").style.width = pct + "%";
+    }
+
+    document.getElementById("v73_recheckAchBtn").onclick = () => {
+      if (typeof playSfx === "function") playSfx("pop");
+      renderAchievements();
+      if (typeof showToast === "function") showToast("Прогресс достижений обновлён");
+    };
+    document.getElementById("v73_exportCardBtn").onclick = () => {
+      const nick = localStorage.getItem("nt_nick") || "Игрок";
+      const g = JSON.parse(localStorage.getItem("nt_f6_game") || "{}");
+      const clan = JSON.parse(localStorage.getItem("nt_v7_clan") || "{}");
+      const unlocked = achDefs.filter(a => a.check()).length;
+      const card = [
+        `=== КАРТОЧКА ИГРОКА NEWTIME (1.21.4+) ===`,
+        `Ник: ${nick}`,
+        `Клан: ${clan.tag ? `[${clan.tag}] ${clan.name}` : "Без клана"}`,
+        `Мини-игра: ${Math.floor(g.snow || 0)} ❄ (Босс ур. ${g.lvl || 1})`,
+        `Рекорд PvP-реакции: ${bestMs ? bestMs + " ms" : "Нет замера"}`,
+        `Ачивки портала: ${unlocked}/12`,
+        `Сервер: newtime.mcsh.gg`
+      ].join("\n");
+      if (typeof copyText === "function") copyText(card);
+    };
+
+    updateTrainerStats();
+    renderAchievements();
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPart7_3);
+  else mountPart7_3();
+})();
+</script>
