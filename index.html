@@ -1378,3 +1378,349 @@
   else mountPart5();
 })();
 </script>
+<!-- === ЧАСТЬ 6 (ФИНАЛ): ВКЛАДКА 11 + МИНИ-ИГРА + ТАЙМЕРЫ + CTRL+K ПАЛИТРА === -->
+<style>
+  .f6-hero{background:linear-gradient(135deg,#081526 0%,#0f304f 52%,#08192c 100%);border:1px solid rgba(93,228,250,.38);border-radius:20px;padding:26px;margin-bottom:20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px}
+  .f6-h2{margin:0;font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:clamp(28px,4vw,44px);letter-spacing:-.048em;line-height:1.05;text-transform:uppercase;color:var(--txt)}
+  .f6-h2 span{color:var(--cyan)}
+  .f6-slab{display:inline-block;background:var(--cyan);color:var(--cyan-dark);border:1px solid rgba(205,248,255,.65);border-radius:10px;padding:2px 16px 5px;transform:rotate(-1.3deg);box-shadow:0 4px 0 var(--cyan-shadow);font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:clamp(22px,3.2vw,34px);letter-spacing:-.048em;line-height:1;margin-left:6px}
+  .f6-timers{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
+  .f6-timer-card{background:var(--card);border:1px solid var(--brd);border-radius:16px;padding:18px;display:grid;gap:10px}
+  .f6-clock{font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:34px;letter-spacing:-.04em;color:var(--cyan);line-height:1}
+
+  .f6-raid-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;padding:18px}
+  .f6-arena{position:relative;background:radial-gradient(circle at 50% 45%,#102b47 0%,#060b14 75%);border:1px solid rgba(93,228,250,.3);border-radius:16px;padding:20px;min-height:290px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;overflow:hidden;user-select:none}
+  .f6-boss-btn{width:128px;height:128px;border-radius:22px;background:var(--card-2);border:2px solid var(--cyan);box-shadow:0 6px 0 var(--cyan-shadow),0 18px 40px rgba(0,0,0,.6);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .08s;position:relative;z-index:2}
+  .f6-boss-btn:hover{filter:brightness(1.08)}.f6-boss-btn:active{transform:scale(.93) translateY(3px)}
+  .f6-dmg-float{position:absolute;font-family:"Montserrat",sans-serif;font-style:italic;font-weight:900;font-size:18px;pointer-events:none;z-index:5;animation:f6Rise .65s ease-out forwards}
+  @keyframes f6Rise{0%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-56px) scale(1.22)}}
+  .f6-upg-list{display:grid;gap:8px}
+  .f6-upg-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-radius:12px;background:var(--bg-deep);border:1px solid var(--brd);color:var(--txt);cursor:pointer;text-align:left;transition:.14s}
+  .f6-upg-btn:hover:not(:disabled){border-color:var(--cyan);transform:translateY(-1px)}.f6-upg-btn:disabled{opacity:.5;cursor:not-allowed}
+
+  .f6-podium{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:18px}
+  .f6-pod-card{background:var(--bg-deep);border:1px solid var(--brd);border-radius:14px;padding:16px;text-align:center;display:grid;gap:6px;justify-items:center}
+  .f6-pod-card.gold{border-color:#fbbf24;background:linear-gradient(180deg,rgba(251,191,36,.12),var(--bg-deep) 65%)}
+  .f6-binds{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;padding:16px}
+  .f6-bind-card{background:var(--bg-deep);border:1px solid var(--brd);border-radius:12px;padding:12px 14px;cursor:pointer;transition:.14s}.f6-bind-card:hover{border-color:var(--cyan)}
+
+  .f6-pal-trigger{position:fixed;bottom:20px;right:20px;z-index:160;padding:10px 15px;border-radius:12px;background:var(--card-2);border:1px solid var(--cyan);color:var(--cyan);font-family:var(--mono);font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.55);transition:.15s}
+  .f6-pal-trigger:hover{transform:translateY(-2px);background:var(--cyan);color:var(--cyan-dark)}
+  .f6-pal-item{width:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--bg-deep);border:1px solid var(--brd);color:var(--txt);cursor:pointer;font-size:13px;text-align:left}.f6-pal-item:hover{border-color:var(--cyan)}
+
+  @media(max-width:960px){.f6-timers,.f6-raid-grid,.f6-podium{grid-template-columns:1fr}}
+  @media(max-width:440px){.f6-pal-trigger{bottom:68px;right:14px;padding:8px 12px}}
+</style>
+
+<script>
+(() => {
+  function mountPart6() {
+    const nav = document.getElementById("navTabs");
+    if (nav && !nav.querySelector('[data-view="finale"]')) {
+      const btn = document.createElement("button");
+      btn.className = "nav-btn";
+      btn.dataset.view = "finale";
+      btn.textContent = "11. Финал и Арена";
+      btn.onclick = () => switchView("finale");
+      nav.appendChild(btn);
+    }
+
+    const main = document.querySelector("main.container");
+    if (main && !document.getElementById("view-finale")) {
+      const sec = document.createElement("section");
+      sec.className = "view";
+      sec.id = "view-finale";
+      sec.innerHTML = `
+        <div class="f6-hero">
+          <div>
+            <div class="eyebrow">NEWTIME // ФИНАЛЬНОЕ ОБНОВЛЕНИЕ</div>
+            <h2 class="f6-h2" style="margin-top:6px">БОЕВОЙ <span class="f6-slab">АРСЕНАЛ И ТОПЫ</span></h2>
+            <p style="margin:10px 0 0;color:var(--mut);max-width:600px">Таймеры ивентов в реальном времени, интерактивный рейд-кликер за снежинками ❄, зал лидеров и быстрая панель команд Ctrl+K.</p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button class="btn-ice" id="f6_openPalBtn">Поиск команд (Ctrl+K)</button>
+            <button class="btn-dark" onclick="copyText('/events')">/events</button>
+          </div>
+        </div>
+
+        <!-- ТАЙМЕРЫ ИВЕНТОВ -->
+        <div class="f6-timers">
+          <div class="f6-timer-card">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow">01 / МИСТИЧЕСКИЙ СУНДУК</span><span style="font-family:var(--mono);font-size:11px;color:var(--mut)">Чётные часы</span></div>
+            <div class="f6-clock" id="f6_mystTimer">00:00:00</div>
+            <div class="ready-bar" style="margin:0"><div class="ready-fill" id="f6_mystBar" style="background:var(--cyan)"></div></div>
+            <div style="font-size:12.5px;color:var(--mut)">4 сундука с редкими сферами, тотемами и зельями (events.sk).</div>
+          </div>
+          <div class="f6-timer-card">
+            <div style="display:flex;justify-content:space-between;align-items:center"><span class="eyebrow">02 / МАЯК УБИЙЦА</span><span style="font-family:var(--mono);font-size:11px;color:var(--mut)">Нечётные часы</span></div>
+            <div class="f6-clock" id="f6_beacTimer">00:00:00</div>
+            <div class="ready-bar" style="margin:0"><div class="ready-fill" id="f6_beacBar" style="background:#ff4d6d"></div></div>
+            <div style="font-size:12.5px;color:var(--mut)">Массовая PvP-зона с наградами и трофеями вокруг маяка.</div>
+          </div>
+        </div>
+
+        <!-- МИНИ-ИГРА: РЕЙД НА СТРАЖА СНЕЖИНОК -->
+        <div class="nt-card">
+          <div class="nt-hdr">
+            <span>Мини-игра: Рейд на Стража Снежинок ❄</span>
+            <span style="font-family:var(--mono);color:var(--cyan)">Накоплено: <strong id="f6_snowBal">0</strong> ❄ • <span id="f6_dpsLbl">1 урон/клик</span></span>
+          </div>
+          <div class="f6-raid-grid">
+            <div class="f6-arena" id="f6_bossZone">
+              <div style="width:100%;display:grid;gap:6px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700"><span id="f6_bossName" style="color:var(--cyan)">Страж Снежинок (Ур. 1)</span><span id="f6_bossHp" style="font-family:var(--mono)">100 / 100 HP</span></div>
+                <div class="ready-bar" style="height:8px;margin:0"><div class="ready-fill" id="f6_bossHpBar" style="width:100%;background:linear-gradient(90deg,#ff4d6d,var(--cyan))"></div></div>
+              </div>
+              <button class="f6-boss-btn" id="f6_bossBtn" title="Нажимай, чтобы атаковать!">
+                <img src="https://assets.mcasset.cloud/1.21.4/assets/minecraft/textures/item/nether_star.png" style="width:52px;height:52px;image-rendering:pixelated" onerror="this.style.display='none'" alt="">
+                <span style="font-family:var(--mono);font-size:11px;color:var(--cyan);font-weight:800">АТАКА!</span>
+              </button>
+              <div id="f6_achBox" style="font-size:12px;color:var(--mut);text-align:center">Набейте 1000 ❄, чтобы открыть секретный бонус!</div>
+            </div>
+            <div>
+              <div class="eyebrow" style="margin-bottom:8px">УЛУЧШЕНИЯ АРСЕНАЛА</div>
+              <div class="f6-upg-list" id="f6_upgBox"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ЗАЛ СЛАВЫ И ПОДИУМ -->
+        <div class="nt-card">
+          <div class="nt-hdr">
+            <span>Зал Славы проекта и ваш прогресс</span>
+            <div style="display:flex;gap:6px"><button class="rf-btn act" data-top="team">Команда и Вы</button><button class="rf-btn" data-top="stats">Мои рекорды</button></div>
+          </div>
+          <div class="f6-podium" id="f6_topList"></div>
+        </div>
+
+        <!-- БЫСТРЫЕ БИНДЫ И КОМАНДЫ 1.21.4+ -->
+        <div class="nt-card">
+          <div class="nt-hdr"><span>Полезные команды выживания (клик для копирования)</span><span style="color:var(--cyan);font-family:var(--mono)">Java 1.21.4+</span></div>
+          <div class="f6-binds" id="f6_bindsBox"></div>
+        </div>
+      `;
+      main.appendChild(sec);
+    }
+
+    // Глобальная командная палитра Ctrl+K
+    if (!document.getElementById("f6_cmdPalBg")) {
+      const trig = document.createElement("button");
+      trig.className = "f6-pal-trigger";
+      trig.textContent = "⌘ Ctrl+K";
+      trig.onclick = openPalette;
+      document.body.appendChild(trig);
+
+      const bg = document.createElement("div");
+      bg.className = "modal-bg";
+      bg.id = "f6_cmdPalBg";
+      bg.onclick = e => { if (e.target === bg) closePalette(); };
+      bg.innerHTML = `
+        <div class="modal" style="max-width:560px">
+          <button class="m-close" id="f6_palClose">x</button>
+          <div class="eyebrow" style="margin-bottom:8px">БЫСТРАЯ НАВИГАЦИЯ NEWTIME</div>
+          <input type="text" id="f6_cmdPalInp" class="m-inp" placeholder="Введите вкладку, ранг или команду (напр. /fix, Князь, крафты)...">
+          <div id="f6_cmdPalList" style="display:grid;gap:7px;max-height:310px;overflow-y:auto"></div>
+        </div>`;
+      document.body.appendChild(bg);
+      document.getElementById("f6_palClose").onclick = closePalette;
+    }
+
+    // 1. ЖИВЫЕ ТАЙМЕРЫ ИВЕНТОВ
+    function updateEventTimers() {
+      if (document.hidden) return;
+      const now = new Date();
+      const secsInHour = now.getMinutes() * 60 + now.getSeconds();
+      const h = now.getHours();
+
+      const mystRem = (h % 2 === 0 ? 7200 - secsInHour : 3600 - secsInHour);
+      const beacRem = (h % 2 === 1 ? 7200 - secsInHour : 3600 - secsInHour);
+
+      const fmt = s => {
+        const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+        const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+        const ss = String(s % 60).padStart(2, "0");
+        return `${hh}:${mm}:${ss}`;
+      };
+      const mt = document.getElementById("f6_mystTimer"), mb = document.getElementById("f6_mystBar");
+      const bt = document.getElementById("f6_beacTimer"), bb = document.getElementById("f6_beacBar");
+      if (mt && bt) {
+        mt.textContent = fmt(mystRem);
+        bt.textContent = fmt(beacRem);
+        mb.style.width = Math.round(((7200 - mystRem) / 7200) * 100) + "%";
+        bb.style.width = Math.round(((7200 - beacRem) / 7200) * 100) + "%";
+      }
+    }
+    setInterval(updateEventTimers, 1000);
+    updateEventTimers();
+
+    // 2. МИНИ-ИГРА: РЕЙД НА СТРАЖА СНЕЖИНОК
+    let game = Object.assign({ snow: 0, lvl: 1, hp: 100, maxHp: 100, clickDmg: 5, autoDps: 0, secretUnlocked: false }, JSON.parse(localStorage.getItem("nt_f6_game") || "{}"));
+    const upgrades = [
+      { id: "sword", name: "Потрошитель богов", desc: "+5 урона за клик", base: 40, mul: 1.55, type: "click", val: 5 },
+      { id: "ares", name: "Сфера Ареса", desc: "+15 урона за клик", base: 140, mul: 1.6, type: "click", val: 15 },
+      { id: "mace", name: "Булава Крушителя", desc: "+45 урона за клик", base: 420, mul: 1.65, type: "click", val: 45 },
+      { id: "chunk", name: "Прогрузчик фермы [1x1]", desc: "+8 ❄ каждую секунду", base: 90, mul: 1.55, type: "auto", val: 8 }
+    ];
+    let upgCounts = Object.assign({ sword: 0, ares: 0, mace: 0, chunk: 0 }, JSON.parse(localStorage.getItem("nt_f6_upgs") || "{}"));
+    const getUpgCost = u => Math.round(u.base * Math.pow(u.mul, upgCounts[u.id] || 0));
+
+    function saveGame() {
+      localStorage.setItem("nt_f6_game", JSON.stringify(game));
+      localStorage.setItem("nt_f6_upgs", JSON.stringify(upgCounts));
+    }
+    function renderGame() {
+      document.getElementById("f6_snowBal").textContent = Math.floor(game.snow);
+      document.getElementById("f6_dpsLbl").textContent = `${game.clickDmg} урон/клик • ${game.autoDps} ❄/с`;
+      document.getElementById("f6_bossName").textContent = `Страж Снежинок (Ур. ${game.lvl})`;
+      document.getElementById("f6_bossHp").textContent = `${Math.ceil(game.hp)} / ${game.maxHp} HP`;
+      document.getElementById("f6_bossHpBar").style.width = Math.max(0, Math.min(100, (game.hp / game.maxHp) * 100)) + "%";
+
+      const ach = document.getElementById("f6_achBox");
+      if (game.snow >= 1000 || game.secretUnlocked) {
+        game.secretUnlocked = true;
+        ach.innerHTML = `<span style="color:var(--ok);font-weight:700">Достижение открыто!</span> Секретный промокод на -20% донат: <strong style="color:var(--cyan);cursor:pointer;font-family:var(--mono)" onclick="copyText('Lent9i')">Lent9i</strong>`;
+      } else {
+        ach.textContent = `До секретного промокода осталось: ${Math.max(0, 1000 - Math.floor(game.snow))} ❄`;
+      }
+
+      document.getElementById("f6_upgBox").innerHTML = upgrades.map(u => {
+        const cost = getUpgCost(u);
+        return `<button class="f6-upg-btn" data-uid="${u.id}" ${game.snow < cost ? "disabled" : ""}>
+          <div><strong>${u.name} <span style="color:var(--cyan);font-family:var(--mono)">[${upgCounts[u.id]}]</span></strong><div style="font-size:12px;color:var(--mut)">${u.desc}</div></div>
+          <span style="font-family:var(--mono);font-weight:800;color:var(--cyan)">${cost} ❄</span>
+        </button>`;
+      }).join("");
+
+      document.querySelectorAll("[data-uid]").forEach(b => b.onclick = () => {
+        const u = upgrades.find(x => x.id === b.dataset.uid), cost = getUpgCost(u);
+        if (!u || game.snow < cost) return;
+        game.snow -= cost;
+        upgCounts[u.id] = (upgCounts[u.id] || 0) + 1;
+        if (u.type === "click") game.clickDmg += u.val; else game.autoDps += u.val;
+        if (typeof playSfx === "function") playSfx("pop");
+        saveGame(); renderGame();
+      });
+    }
+
+    document.getElementById("f6_bossBtn").onclick = e => {
+      const isCrit = Math.random() < 0.22;
+      const dmg = Math.round(game.clickDmg * (isCrit ? 1.8 : 1));
+      game.hp -= dmg;
+      game.snow += Math.max(2, Math.round(dmg * 0.45));
+      if (typeof playSfx === "function") playSfx(isCrit ? "pop" : "tick");
+
+      const zone = document.getElementById("f6_bossZone"), rect = zone.getBoundingClientRect();
+      const fl = document.createElement("span");
+      fl.className = "f6-dmg-float";
+      fl.style.left = (e.clientX ? (e.clientX - rect.left) : rect.width / 2) + "px";
+      fl.style.top = (e.clientY ? (e.clientY - rect.top - 10) : rect.height / 2) + "px";
+      fl.style.color = isCrit ? "#fbbf24" : "#5de4fa";
+      fl.textContent = (isCrit ? "CRIT -" : "-") + dmg;
+      zone.appendChild(fl);
+      setTimeout(() => fl.remove(), 650);
+
+      if (game.hp <= 0) {
+        const reward = 35 * game.lvl;
+        game.snow += reward;
+        game.lvl++;
+        game.maxHp = Math.round(100 * Math.pow(1.45, game.lvl - 1));
+        game.hp = game.maxHp;
+        if (typeof playSfx === "function") playSfx("win");
+        if (typeof spawnConfetti === "function") spawnConfetti("#5de4fa");
+        if (typeof showToast === "function") showToast(`Босс повержен! Награда +${reward} ❄`);
+      }
+      saveGame(); renderGame();
+    };
+
+    setInterval(() => {
+      if (document.hidden || game.autoDps <= 0) return;
+      game.snow += game.autoDps;
+      saveGame();
+      if (document.getElementById("view-finale")?.classList.contains("act")) renderGame();
+    }, 1000);
+
+    // 3. ЗАЛ СЛАВЫ И КОМАНДЫ
+    function renderTops(mode = "team") {
+      const nick = localStorage.getItem("nt_nick") || "ВашНик";
+      const spins = localStorage.getItem("nt_spins") || "0";
+      const best = localStorage.getItem("nt_best_drop") || "—";
+      const cards = mode === "team" ? [
+        { pos: "#1 • ОСНОВАТЕЛЬ", nick: "zfrizzy", role: "Создатель xFrizzy", sub: "Администрирование и разработка", gold: true },
+        { pos: "#2 • ВЫ НА ПОРТАЛЕ", nick: nick, role: `Рейд ур. ${game.lvl}`, sub: `Собрано ${Math.floor(game.snow)} ❄ в мини-игре`, gold: false },
+        { pos: "#3 • НАБОР ОТКРЫТ", nick: "Staff / TikTok", role: "Заявки в Discord", sub: "Модерация и медиа-партнёрство", gold: false }
+      ] : [
+        { pos: "РУЛЕТКА КЕЙСА", nick: best, role: `Прокрутов: ${spins}`, sub: "Лучший выпавший статус", gold: true },
+        { pos: "РЕЙД-АРЕНА", nick: `${Math.floor(game.snow)} ❄`, role: `Уровень босса: ${game.lvl}`, sub: `${game.clickDmg} урон за клик`, gold: false },
+        { pos: "ПРОМОКОД", nick: localStorage.getItem("nt_promo") === "Lent9i" ? "Lent9i (-20%)" : "Не открыт", role: "Скидка в магазине", sub: "Набейте 1000 ❄ или кликните по плашке", gold: false }
+      ];
+      document.getElementById("f6_topList").innerHTML = cards.map(c => `
+        <div class="f6-pod-card ${c.gold ? "gold" : ""}">
+          <span class="eyebrow">${c.pos}</span>
+          <strong style="font-size:19px;color:${c.gold ? "#fbbf24" : "var(--cyan)"}">${c.nick}</strong>
+          <div style="font-size:13.5px;font-weight:700">${c.role}</div>
+          <div style="font-size:12px;color:var(--mut)">${c.sub}</div>
+        </div>`).join("");
+    }
+    document.querySelectorAll("[data-top]").forEach(b => b.onclick = () => {
+      document.querySelectorAll("[data-top]").forEach(x => x.classList.remove("act"));
+      b.classList.add("act");
+      if (typeof playSfx === "function") playSfx("click");
+      renderTops(b.dataset.top);
+    });
+
+    const quickBinds = [
+      ["/sethome base","Поставить точку дома"],["/tpa <ник>","Запрос на телепорт"],
+      ["/ah sell <цена>","Выставить предмет на аукцион"],["/pay <ник> <сумма>","Перевести монеты"],
+      ["/near","Поиск игроков поблизости"],["/fix","Починка предметов в руках"],
+      ["/ec","Открыть эндер-сундук"],["/craft","Переносной верстак"]
+    ];
+    document.getElementById("f6_bindsBox").innerHTML = quickBinds.map(([c, d]) =>
+      `<div class="f6-bind-card" onclick="copyText('${c.replace(/'/g, "")}')"><div style="font-family:var(--mono);color:var(--cyan);font-weight:700;font-size:13px">${c}</div><div style="font-size:12px;color:var(--mut);margin-top:3px">${d}</div></div>`
+    ).join("");
+
+    // 4. КОМАНДНАЯ ПАЛИТРА CTRL+K
+    const palItems = [
+      { t: "1. Магазин привилегий", k: "вкладка", fn: () => switchView("shop") },
+      { t: "2. Все 15 наборов /kit и предметы", k: "вкладка", fn: () => switchView("items") },
+      { t: "3. Правила проекта (56 пунктов)", k: "вкладка", fn: () => switchView("rules") },
+      { t: "4. Проверка модов (127 шт.)", k: "вкладка", fn: () => switchView("mods") },
+      { t: "5. Ивенты, PvP-сборка и FAQ", k: "вкладка", fn: () => switchView("guide") },
+      { t: "6. Крафты 3×3 и энциклопедия чар", k: "вкладка", fn: () => switchView("crafts") },
+      { t: "7. Экономика, /ah и симулятор урона", k: "вкладка", fn: () => switchView("economy") },
+      { t: "8. Зимний ивент /ny и заявка в команду", k: "вкладка", fn: () => switchView("ny") },
+      { t: "9. Конструктор /design, эмоции и дуэли", k: "вкладка", fn: () => switchView("custom") },
+      { t: "10. Миры и Анти-Xray радар", k: "вкладка", fn: () => switchView("world") },
+      { t: "11. Финал: Таймеры, Мини-игра, Топы", k: "вкладка", fn: () => switchView("finale") },
+      { t: "Скопировать IP: newtime.mcsh.gg", k: "сервер", fn: () => copyIP() },
+      ...quickBinds.map(([c, d]) => ({ t: `${c} — ${d}`, k: "команда", fn: () => copyText(c) }))
+    ];
+    function renderPal() {
+      const q = (document.getElementById("f6_cmdPalInp").value || "").trim().toLowerCase();
+      const flt = palItems.filter(i => !q || i.t.toLowerCase().includes(q) || i.k.includes(q));
+      const box = document.getElementById("f6_cmdPalList");
+      box.innerHTML = flt.map((i, idx) => `<button class="f6-pal-item" data-pi="${idx}"><span>${i.t}</span><span style="font-family:var(--mono);font-size:11px;color:var(--cyan)">${i.k}</span></button>`).join("") || `<div style="padding:14px;color:var(--mut);text-align:center">Ничего не найдено</div>`;
+      box.querySelectorAll("[data-pi]").forEach(b => b.onclick = () => { flt[+b.dataset.pi].fn(); closePalette(); });
+    }
+    function openPalette() {
+      if (typeof playSfx === "function") playSfx("pop");
+      document.getElementById("f6_cmdPalBg").classList.add("open");
+      const inp = document.getElementById("f6_cmdPalInp");
+      inp.value = ""; renderPal(); setTimeout(() => inp.focus(), 40);
+    }
+    function closePalette() { document.getElementById("f6_cmdPalBg").classList.remove("open"); }
+
+    document.getElementById("f6_openPalBtn").onclick = openPalette;
+    document.getElementById("f6_cmdPalInp").addEventListener("input", renderPal);
+    window.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
+      if (e.key === "Escape") closePalette();
+      if (!["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName) && e.key === "-") switchView("finale");
+    });
+
+    renderGame(); renderTops("team");
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mountPart6);
+  else mountPart6();
+})();
+</script>
